@@ -1,0 +1,219 @@
+spring:
+  application:
+    name: cisdi-socket
+  datasource:
+    driver-class-name: org.h2.Driver
+    url: jdbc:h2:file:./data/cisdi-socket;AUTO_SERVER=TRUE;MODE=MYSQL
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+logging:
+  level:
+    com.cisdi.info.socket: info
+    io.netty: info
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+socket:
+  # 默认协议标识。  【长度头协议，固定头协议】
+  # 当某个连接未显式指定 protocol-id 时，会自动使用这里配置的协议。
+  default-protocol-id: protocol-a
+
+  # 多协议定义区。
+  # 每套协议都可以独立定义序列化方式、心跳、信封字段、消息类型路由以及 payload 绑定。
+  protocols:
+    # 协议 A：JSON 序列化示例
+    protocol-a:
+      frame-type: length-field
+      serialization-type: json
+      charset: UTF-8
+      length-field-offset: 0
+      length-field-length: 4
+      length-adjustment: 0
+      initial-bytes-to-strip: 4
+      max-frame-length: 1048576
+      heartbeat:
+        enabled: true
+        request-type: heartbeat
+        response-type: heartbeat-ack
+        interval-seconds: 30
+        timeout-seconds: 90
+      envelope:
+        type-field: type
+        request-id-field: requestId
+        timestamp-field: timestamp
+        payload-field: payload
+      # 消息类型 -> Spring 业务处理器 Bean 名称
+      message-types:
+        heartbeat: heartbeatMessageHandler
+        echo: echoMessageHandler
+        notify: echoMessageHandler
+      # payload 绑定：
+      # 一个消息类型可以绑定多个 Java Bean 和多个业务持久化处理器，系统会按顺序依次执行。
+      payload-bindings:
+        notify:
+          - enabled: true
+            payload-class: com.cisdi.info.socket.biz.echo.EchoPayload
+            persistence-bean: echoPayloadPersistenceHandler
+        echo:
+          - enabled: true
+            payload-class: com.cisdi.info.socket.biz.echo.EchoPayload
+            persistence-bean: echoPayloadPersistenceHandler
+
+    # 协议 B：Java 原生序列化示例
+    protocol-b:
+      frame-type: length-field
+      serialization-type: java
+      charset: UTF-8
+      length-field-offset: 0
+      length-field-length: 4
+      length-adjustment: 0
+      initial-bytes-to-strip: 4
+      max-frame-length: 2097152
+      heartbeat:
+        enabled: true
+        request-type: PING
+        response-type: PONG
+        interval-seconds: 20
+        timeout-seconds: 60
+      envelope:
+        type-field: msgType
+        request-id-field: msgId
+        timestamp-field: sendTime
+        payload-field: data
+      message-types:
+        PING: heartbeatMessageHandler
+        ECHO: echoMessageHandler
+        TRACK-IN: echoMessageHandler
+        TRACK-OUT: echoMessageHandler
+      payload-bindings:
+        TRACK-IN:
+          - enabled: true
+            payload-class: com.cisdi.info.socket.biz.echo.EchoPayload
+            persistence-bean: echoPayloadPersistenceHandler
+          - enabled: true
+            payload-class: com.cisdi.info.socket.biz.echo.EchoPayload
+            persistence-bean: echoPayloadPersistenceHandler
+        TRACK-OUT:
+          - enabled: true
+            payload-class: com.cisdi.info.socket.biz.echo.EchoPayload
+            persistence-bean: echoPayloadPersistenceHandler
+
+    # 协议 C：固定格式协议头示例，对应 LEN/ID/date/time/fromDesc/toDesc/funCode
+    protocol-c:
+      frame-type: fixed-header
+      serialization-type: json
+      charset: UTF-8
+      heartbeat:
+        enabled: false
+        request-type: heartbeat
+        response-type: heartbeat-ack
+        interval-seconds: 30
+        timeout-seconds: 90
+      envelope:
+        type-field: type
+        request-id-field: requestId
+        timestamp-field: timestamp
+        payload-field: payload
+      fixed-header:
+        length-field-name: LEN
+        length-includes-header: true
+        type-field: funCode
+        request-id-field: ID
+        date-field: date
+        date-pattern: yyyyMMdd
+        time-field: time
+        time-pattern: HHmmss
+        fields:
+          - name: LEN
+            length: 4
+            default-value: "29"
+            padding-char: "0"
+            align: RIGHT
+          - name: ID
+            length: 6
+            default-value: "999999"
+            padding-char: "0"
+            align: RIGHT
+          - name: date
+            length: 8
+            padding-char: " "
+            align: LEFT
+          - name: time
+            length: 6
+            padding-char: " "
+            align: LEFT
+          - name: fromDesc
+            length: 2
+            default-value: "A5"
+            padding-char: " "
+            align: LEFT
+          - name: toDesc
+            length: 2
+            default-value: "TC"
+            padding-char: " "
+            align: LEFT
+          - name: funCode
+            length: 1
+            default-value: "0"
+            padding-char: " "
+            align: LEFT
+      message-types:
+        "0": echoMessageHandler
+      payload-bindings:
+        "0":
+          - enabled: true
+            payload-class: com.cisdi.info.socket.biz.echo.EchoPayload
+            persistence-bean: echoPayloadPersistenceHandler
+
+  server:
+    enabled: true
+    host: 0.0.0.0
+    # 当前监听口绑定哪套协议。
+    # 如果一个系统要同时监听多套协议，建议拆成多个服务实例分别监听不同端口。
+    protocol-id: protocol-a
+    port: 18080
+    boss-threads: 1
+    worker-threads: 0
+
+  clients:
+    enabled: false
+    reconnect-delay-seconds: 5
+    connections:
+      # 对接协议 A 的外部系统
+      - client-id: protocol-a-client
+        enabled: false
+        host: 127.0.0.1
+        protocol-id: protocol-a
+        port: 18081
+        connect-timeout-millis: 5000
+
+      # 对接协议 B 的外部系统
+      - client-id: protocol-b-client
+        enabled: false
+        host: 127.0.0.1
+        protocol-id: protocol-b
+        port: 19090
+        connect-timeout-millis: 5000
