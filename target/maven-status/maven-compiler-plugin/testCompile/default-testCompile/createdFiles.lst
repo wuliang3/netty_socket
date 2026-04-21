@@ -1,0 +1,12 @@
+com\cisdi\info\socket\config\SocketPropertiesBindingTest.class
+com\cisdi\info\socket\protocol\FixedHeaderProtocolCodecTest.class
+com\cisdi\info\socket\server\SocketServerClientIntegrationTest$1.class
+com\cisdi\info\socket\service\ConfigurableSocketBusinessPersistenceServiceTest.class
+com\cisdi\info\socket\server\SocketServerClientIntegrationTest$IntegrationTestPayload.class
+com\cisdi\info\socket\service\ConfigurableSocketBusinessPersistenceServiceTest$TestPayload.class
+com\cisdi\info\socket\protocol\LengthFieldProtocolFrameCodecFactoryTest.class
+com\cisdi\info\socket\server\SocketServerClientIntegrationTest$2$1.class
+com\cisdi\info\socket\server\SocketServerClientIntegrationTest$2.class
+com\cisdi\info\socket\service\ConfigurableSocketBusinessPersistenceServiceTest$1.class
+com\cisdi\info\socket\server\SocketServerClientIntegrationTest.class
+com\cisdi\info\socket\codec\SocketMessageCodecTest.class
